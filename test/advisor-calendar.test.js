@@ -18,7 +18,7 @@ test("createInvite books 1 hour in IST on the advisor's chosen calendar and invi
     const calls = stub({ settings: { defaultCalendarId: "team@group.calendar.google.com" } });
     const out = await AdvisorCalendarService.createInvite({ id: 7 }, {
         start: new Date("2026-11-21T10:30:00Z"), // 16:00 IST
-        title: "Mandake Lighthouse",
+        title: "Auum",
         description: "Join: https://x",
         clientEmail: "rahul.verma@example.com",
         clientName: "Rahul Verma",

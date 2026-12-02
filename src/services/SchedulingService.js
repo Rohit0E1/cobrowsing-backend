@@ -39,7 +39,7 @@ async function getSalesperson(userId) {
 }
 
 function buildIcalUid(uuid) {
-    return 'mandake-' + uuid + '@mandake-lighthouse';
+    return 'auum-' + uuid + '@auum';
 }
 
 /** One retry for a Google call that failed (a blip, an expired token being refreshed). */
