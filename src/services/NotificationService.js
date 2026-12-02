@@ -1,9 +1,9 @@
 const nodemailer = require('nodemailer');
 
-const EMAIL_FROM = process.env.EMAIL_FROM || 'Mandake Group <noreply@mandake-group.com>';
-const ORG_NAME = 'Mandake Group';
-const ORG_EMAIL = process.env.EMAIL_USER || 'noreply@mandake-group.com';
-const EVENT_TITLE = 'Mandake Lighthouse';
+const EMAIL_FROM = process.env.EMAIL_FROM || 'Auum <noreply@auum.in>';
+const ORG_NAME = 'Auum';
+const ORG_EMAIL = process.env.EMAIL_USER || 'noreply@auum.in';
+const EVENT_TITLE = 'Auum';
 
 let _transport = null;
 function getTransport() {
@@ -44,14 +44,14 @@ function escIcs(str) {
 
 function normalizeUid(uid) {
     const u = String(uid || 'meet-' + Date.now());
-    return u.includes('@') ? u : u + '@mandake-lighthouse';
+    return u.includes('@') ? u : u + '@auum';
 }
 
 function generateIcs(method, sequence, uid, start, end, summary, description, clientEmail, clientName, salesperson) {
     const lines = [
         'BEGIN:VCALENDAR',
         'VERSION:2.0',
-        'PRODID:-//Mandake Group//Mandake Lighthouse//EN',
+        'PRODID:-//Auum//Auum//EN',
         'CALSCALE:GREGORIAN',
         `METHOD:${method}`,
         'BEGIN:VEVENT',
@@ -151,8 +151,7 @@ function buildEmailHtml({ headerColor, headerLabel, clientName, dateStr, endStr,
         <!-- Header -->
         <tr>
           <td style="background:${headerColor};padding:32px 40px;text-align:center;">
-            <p style="margin:0 0 4px;font-size:11px;color:rgba(255,255,255,0.7);letter-spacing:2px;text-transform:uppercase;">Mandake Group</p>
-            <p style="margin:0 0 10px;font-size:13px;color:rgba(255,255,255,0.85);letter-spacing:1px;">Mandake Lighthouse</p>
+            <p style="margin:0 0 4px;font-size:11px;color:rgba(255,255,255,0.7);letter-spacing:2px;text-transform:uppercase;">Auum</p>
             <h1 style="margin:0;color:#ffffff;font-size:26px;font-weight:bold;letter-spacing:0.5px;">${headerLabel}</h1>
           </td>
         </tr>
@@ -199,8 +198,8 @@ function buildEmailHtml({ headerColor, headerLabel, clientName, dateStr, endStr,
         <!-- Footer -->
         <tr>
           <td style="padding:20px 40px;text-align:center;background:#faf7f3;">
-            <p style="margin:0 0 4px;font-size:12px;color:#aaaaaa;">Sent by <strong style="color:#8B6B3F;">Mandake Group</strong> — Please do not reply to this email.</p>
-            <p style="margin:0;font-size:11px;color:#cccccc;">© ${new Date().getFullYear()} Mandake Group. All rights reserved.</p>
+            <p style="margin:0 0 4px;font-size:12px;color:#aaaaaa;">Sent by <strong style="color:#8B6B3F;">Auum</strong> — Please do not reply to this email.</p>
+            <p style="margin:0;font-size:11px;color:#cccccc;">© ${new Date().getFullYear()} Auum. All rights reserved.</p>
           </td>
         </tr>
 
@@ -239,7 +238,7 @@ async function sendInvite(clientEmail, clientName, clientPhone, startTime, roomL
         clientEmail, clientName, salesperson
     );
 
-    await sendEmail(clientEmail, 'You have been invited to a meeting — Mandake Group', html, calendarFile ? [attachment] : [], salesperson && salesperson.email);
+    await sendEmail(clientEmail, 'You have been invited to a meeting — Auum', html, calendarFile ? [attachment] : [], salesperson && salesperson.email);
 
     sendWhatsAppTemplate(clientPhone, 'mandake-group_invite_v2', [
         safeName(clientName),
@@ -281,7 +280,7 @@ async function sendReschedule(clientEmail, clientName, clientPhone, newStartTime
         clientEmail, clientName, salesperson
     );
 
-    await sendEmail(clientEmail, 'Your meeting has been rescheduled — Mandake Group', html, calendarFile ? [attachment] : [], salesperson && salesperson.email);
+    await sendEmail(clientEmail, 'Your meeting has been rescheduled — Auum', html, calendarFile ? [attachment] : [], salesperson && salesperson.email);
 
     sendWhatsAppTemplate(clientPhone, 'mandake-group_reschedule_v2', [
         safeName(clientName),
@@ -304,8 +303,7 @@ async function sendCancellation(clientEmail, clientName, clientPhone, startTime,
       <table width="600" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:8px;overflow:hidden;box-shadow:0 4px 16px rgba(0,0,0,0.10);">
         <tr>
           <td style="background:#b94040;padding:32px 40px;text-align:center;">
-            <p style="margin:0 0 4px;font-size:11px;color:rgba(255,255,255,0.7);letter-spacing:2px;text-transform:uppercase;">Mandake Group</p>
-            <p style="margin:0 0 10px;font-size:13px;color:rgba(255,255,255,0.85);letter-spacing:1px;">Mandake Lighthouse</p>
+            <p style="margin:0 0 4px;font-size:11px;color:rgba(255,255,255,0.7);letter-spacing:2px;text-transform:uppercase;">Auum</p>
             <h1 style="margin:0;color:#ffffff;font-size:26px;font-weight:bold;">Meeting Cancelled</h1>
           </td>
         </tr>
@@ -319,8 +317,8 @@ async function sendCancellation(clientEmail, clientName, clientPhone, startTime,
         <tr><td style="height:1px;background:#e8ddd0;"></td></tr>
         <tr>
           <td style="padding:20px 40px;text-align:center;background:#faf7f3;">
-            <p style="margin:0 0 4px;font-size:12px;color:#aaaaaa;">Sent by <strong style="color:#8B6B3F;">Mandake Group</strong> — Please do not reply to this email.</p>
-            <p style="margin:0;font-size:11px;color:#cccccc;">© ${new Date().getFullYear()} Mandake Group. All rights reserved.</p>
+            <p style="margin:0 0 4px;font-size:12px;color:#aaaaaa;">Sent by <strong style="color:#8B6B3F;">Auum</strong> — Please do not reply to this email.</p>
+            <p style="margin:0;font-size:11px;color:#cccccc;">© ${new Date().getFullYear()} Auum. All rights reserved.</p>
           </td>
         </tr>
       </table>
@@ -331,7 +329,7 @@ async function sendCancellation(clientEmail, clientName, clientPhone, startTime,
 
     const attachment = icsAttachment('CANCEL', 2, uid, start, end, EVENT_TITLE, 'This meeting has been cancelled.', clientEmail, clientName, salesperson);
 
-    await sendEmail(clientEmail, 'Your meeting has been cancelled — Mandake Group', html, calendarFile ? [attachment] : [], salesperson && salesperson.email);
+    await sendEmail(clientEmail, 'Your meeting has been cancelled — Auum', html, calendarFile ? [attachment] : [], salesperson && salesperson.email);
 
     sendWhatsAppTemplate(clientPhone, 'mandake-group_cancel_v2', [
         safeName(clientName)

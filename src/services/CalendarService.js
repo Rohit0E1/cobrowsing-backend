@@ -4,7 +4,7 @@ const GOOGLE_ENABLED = !!(
     process.env.GOOGLE_CALENDAR_ID
 );
 
-const EVENT_TITLE = 'Mandake Lighthouse';
+const EVENT_TITLE = 'Auum';
 const CALENDAR_ID = process.env.GOOGLE_CALENDAR_ID;
 
 const IMPERSONATE_SUBJECT = process.env.GOOGLE_IMPERSONATE_SUBJECT || null;
