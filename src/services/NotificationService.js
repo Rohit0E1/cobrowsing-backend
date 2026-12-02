@@ -1,9 +1,14 @@
+const path = require('path');
+const fs = require('fs');
 const nodemailer = require('nodemailer');
 
-const EMAIL_FROM = process.env.EMAIL_FROM || 'Mandake Group <noreply@mandake-group.com>';
-const ORG_NAME = 'Mandake Group';
-const ORG_EMAIL = process.env.EMAIL_USER || 'noreply@mandake-group.com';
-const EVENT_TITLE = 'Mandake Lighthouse';
+const EMAIL_FROM = process.env.EMAIL_FROM || 'AUUM <noreply@auum.in>';
+const ORG_NAME = 'AUUM';
+const ORG_EMAIL = process.env.EMAIL_USER || 'noreply@auum.in';
+const EVENT_TITLE = 'AUUM Sales CRM';
+const LOGO_PATH = path.join(__dirname, '../assets/auum-logo.png');
+const LOGO_CID = 'auum-logo';
+const CONTACT_URL = 'https://www.auum.in/contact';
 
 let _transport = null;
 function getTransport() {
@@ -44,14 +49,14 @@ function escIcs(str) {
 
 function normalizeUid(uid) {
     const u = String(uid || 'meet-' + Date.now());
-    return u.includes('@') ? u : u + '@mandake-lighthouse';
+    return u.includes('@') ? u : u + '@auum-sales-crm';
 }
 
 function generateIcs(method, sequence, uid, start, end, summary, description, clientEmail, clientName, salesperson) {
     const lines = [
         'BEGIN:VCALENDAR',
         'VERSION:2.0',
-        'PRODID:-//Mandake Group//Mandake Lighthouse//EN',
+        'PRODID:-//AUUM//AUUM Sales CRM//EN',
         'CALSCALE:GREGORIAN',
         `METHOD:${method}`,
         'BEGIN:VEVENT',
@@ -82,20 +87,28 @@ function icsAttachment(method, sequence, uid, start, end, summary, description, 
     };
 }
 
-async function sendEmail(to, subject, html, attachments, cc) {
+function logoAttachment() {
+    if (!fs.existsSync(LOGO_PATH)) return null;
+    return { filename: 'auum-logo.png', path: LOGO_PATH, cid: LOGO_CID };
+}
+
+async function sendEmail(to, subject, html, attachments = [], cc) {
     if (!isValidEmail(to)) {
         console.error('[EMAIL] Invalid email address:', to);
         return { skipped: true };
     }
     const ccAddr = cc && isValidEmail(cc) && cc !== to ? cc : undefined;
+    const logo = logoAttachment();
+    const list = Array.isArray(attachments) ? attachments : [];
+    const allAttachments = logo ? [...list, logo] : list;
     const transport = getTransport();
     if (!transport) {
         console.log('[EMAIL DUMMY] To:', to, ccAddr ? '| Cc: ' + ccAddr : '', '| Subject:', subject);
         console.log('[EMAIL DUMMY] Body preview:', html.replace(/<[^>]+>/g, '').slice(0, 120));
         return { dummy: true };
     }
-    const info = await transport.sendMail({ from: EMAIL_FROM, to, cc: ccAddr, subject, html, attachments });
-    console.log(`[EMAIL] Sent "${subject}" with ${attachments.length} attachment(s), id ${info.messageId}`);
+    const info = await transport.sendMail({ from: EMAIL_FROM, to, cc: ccAddr, subject, html, attachments: allAttachments });
+    console.log(`[EMAIL] Sent "${subject}" with ${allAttachments.length} attachment(s), id ${info.messageId}`);
     return info;
 }
 
@@ -135,94 +148,158 @@ async function sendWhatsAppTemplate(phone, templateName, variables) {
     }
 }
 
-function buildEmailHtml({ headerColor, headerLabel, clientName, dateStr, endStr, roomLink, bodyText, noteText }) {
+function detailRow(label, value, isLast = false) {
+    const border = isLast ? '' : 'border-bottom:1px solid #ede6db;';
+    return `
+                    <tr>
+                      <td width="170" align="left" style="padding:13px 16px 13px 20px;font-size:13px;color:#7c7267;${border}">${label}</td>
+                      <td align="left" style="padding:13px 20px 13px 8px;font-size:14px;color:#1a1a1a;font-weight:600;${border}">${esc(value)}</td>
+                    </tr>`;
+}
+
+function buildEmailHtml({ headerColor, headerBackground, badgeBg, badgeColor, headerLabel, clientName, projectName, advisorName, dateStr, endStr, roomLink, bodyText, noteText, showAction = true, logoSrc = `cid:${LOGO_CID}` }) {
     const joinBtn = roomLink
-        ? `<a href="${esc(roomLink)}" style="display:inline-block;background:#8B6B3F;color:#ffffff;font-family:Arial,sans-serif;font-size:15px;font-weight:bold;padding:13px 36px;text-decoration:none;border-radius:4px;letter-spacing:0.5px;">Join Meeting</a>`
+        ? `<a href="${esc(roomLink)}" style="display:inline-block;background:#1a1a1a;color:#ffffff;font-family:Arial,sans-serif;font-size:14px;font-weight:600;padding:13px 32px;text-decoration:none;border-radius:8px;letter-spacing:0.3px;">Join Meeting</a>`
         : '';
+
+    const rows = [];
+    if (projectName) rows.push(['Development Project', projectName]);
+    if (advisorName) rows.push(['Advisor', advisorName]);
+    if (dateStr) rows.push(['Start Time', dateStr]);
+    if (endStr) rows.push(['End Time', endStr]);
+
+    const timeCard = rows.length > 0 ? `
+            <table width="100%" cellpadding="0" cellspacing="0" style="background:#faf7f3;border:1px solid #e5d9c8;border-radius:10px;margin-bottom:24px;overflow:hidden;">
+              <tr>
+                <td style="padding:4px 0;">
+                  <table width="100%" cellpadding="0" cellspacing="0">
+                    ${rows.map(([label, value], i) => detailRow(label, value, i === rows.length - 1)).join('')}
+                  </table>
+                </td>
+              </tr>
+            </table>` : '';
+
+    const actionBlock = showAction ? (roomLink ? `
+            <p style="margin:0 0 14px;font-size:14px;color:#555555;">Click the button below to join your meeting:</p>
+            <p style="margin:0 0 16px;">${joinBtn}</p>
+            <p style="margin:0 0 24px;font-size:12px;color:#8c847a;">Or copy this link:<br><a href="${esc(roomLink)}" style="color:#8B6B3F;word-break:break-all;">${esc(roomLink)}</a></p>` : `
+            <p style="margin:0 0 24px;font-size:14px;color:#666666;">Your host will share the meeting link shortly.</p>`) : '';
 
     return `<!DOCTYPE html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body style="margin:0;padding:0;background:#f0ece8;font-family:Arial,sans-serif;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f0ece8;padding:40px 0;">
+<body style="margin:0;padding:0;background:#f5f2ed;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f5f2ed;padding:40px 16px;">
     <tr><td align="center">
-      <table width="600" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:8px;overflow:hidden;box-shadow:0 4px 16px rgba(0,0,0,0.10);">
+      <table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border:1px solid #e8e2d9;border-radius:10px;overflow:hidden;box-shadow:0 4px 16px rgba(0,0,0,0.06);">
 
-        <!-- Header -->
         <tr>
-          <td style="background:${headerColor};padding:32px 40px;text-align:center;">
-            <p style="margin:0 0 4px;font-size:11px;color:rgba(255,255,255,0.7);letter-spacing:2px;text-transform:uppercase;">Mandake Group</p>
-            <p style="margin:0 0 10px;font-size:13px;color:rgba(255,255,255,0.85);letter-spacing:1px;">Mandake Lighthouse</p>
-            <h1 style="margin:0;color:#ffffff;font-size:26px;font-weight:bold;letter-spacing:0.5px;">${headerLabel}</h1>
-          </td>
-        </tr>
-
-        <!-- Body -->
-        <tr>
-          <td style="padding:36px 40px 28px;">
-            <p style="margin:0 0 8px;font-size:16px;color:#2c2c2c;">Dear <strong>${esc(clientName)}</strong>,</p>
-            <p style="margin:0 0 28px;font-size:14px;color:#666666;line-height:1.7;">${bodyText}</p>
-
-            <!-- Details card -->
-            <table width="100%" cellpadding="0" cellspacing="0" style="background:#faf7f3;border:1px solid #e5d9c8;border-radius:6px;margin-bottom:28px;">
+          <td style="padding:20px 36px;background:#ffffff;border-bottom:1px solid #eee8df;">
+            <table width="100%" cellpadding="0" cellspacing="0">
               <tr>
-                <td style="padding:0;">
-                  <table width="100%" cellpadding="0" cellspacing="0">
+                <td align="left" style="vertical-align:middle;">
+                  <table cellpadding="0" cellspacing="0">
                     <tr>
-                      <td width="50%" style="padding:18px 24px;border-right:1px solid #e5d9c8;">
-                        <p style="margin:0 0 4px;font-size:11px;color:#8B6B3F;font-weight:bold;text-transform:uppercase;letter-spacing:0.8px;">Start Time</p>
-                        <p style="margin:0;font-size:14px;color:#2c2c2c;font-weight:600;">${esc(dateStr)}</p>
+                      <td style="padding-right:12px;vertical-align:middle;">
+                        <img src="${logoSrc}" alt="AUUM" width="28" height="35" style="display:block;border:0;height:35px;width:28px;">
                       </td>
-                      <td width="50%" style="padding:18px 24px;">
-                        <p style="margin:0 0 4px;font-size:11px;color:#8B6B3F;font-weight:bold;text-transform:uppercase;letter-spacing:0.8px;">End Time</p>
-                        <p style="margin:0;font-size:14px;color:#2c2c2c;font-weight:600;">${esc(endStr)}</p>
+                      <td style="vertical-align:middle;">
+                        <p style="margin:0;font-size:16px;font-weight:700;color:#1a1a1a;letter-spacing:1.2px;line-height:1.1;">AUUM</p>
+                        <p style="margin:2px 0 0;font-size:10px;color:#7c7267;letter-spacing:1.4px;text-transform:uppercase;line-height:1.1;">SALES CRM</p>
                       </td>
                     </tr>
                   </table>
                 </td>
+                <td align="right" style="vertical-align:middle;">
+                  <span style="display:inline-block;background:${badgeBg};color:${badgeColor};font-size:11px;font-weight:600;padding:6px 12px;border-radius:20px;letter-spacing:0.4px;">${headerLabel}</span>
+                </td>
               </tr>
             </table>
-
-            ${roomLink ? `
-            <p style="margin:0 0 16px;font-size:14px;color:#555555;">Click the button below to join your meeting:</p>
-            <p style="margin:0 0 16px;">${joinBtn}</p>
-            <p style="margin:0 0 28px;font-size:12px;color:#999999;">Or copy this link:<br><a href="${esc(roomLink)}" style="color:#8B6B3F;word-break:break-all;">${esc(roomLink)}</a></p>
-            ` : `<p style="margin:0 0 28px;font-size:14px;color:#666666;">Your host will share the meeting link shortly.</p>`}
-
-            <p style="margin:0;font-size:13px;color:#888888;line-height:1.6;">${noteText}</p>
           </td>
         </tr>
 
-        <!-- Divider -->
-        <tr><td style="height:1px;background:#e8ddd0;"></td></tr>
-
-        <!-- Footer -->
         <tr>
-          <td style="padding:20px 40px;text-align:center;background:#faf7f3;">
-            <p style="margin:0 0 4px;font-size:12px;color:#aaaaaa;">Sent by <strong style="color:#8B6B3F;">Mandake Group</strong> — Please do not reply to this email.</p>
-            <p style="margin:0;font-size:11px;color:#cccccc;">© ${new Date().getFullYear()} Mandake Group. All rights reserved.</p>
+          <td style="background-color:${headerColor};background:${headerBackground || headerColor};padding:28px 36px;">
+            <p style="margin:0 0 6px;font-size:11px;color:rgba(255,255,255,0.78);letter-spacing:1.6px;text-transform:uppercase;">AUUM Sales CRM</p>
+            <h1 style="margin:0;color:#ffffff;font-size:24px;font-weight:700;letter-spacing:0.3px;">${headerLabel}</h1>
+          </td>
+        </tr>
+
+        <tr>
+          <td style="padding:32px 36px 28px;">
+            <p style="margin:0 0 10px;font-size:16px;color:#1a1a1a;">Dear <strong>${esc(clientName)}</strong>,</p>
+            <p style="margin:0 0 24px;font-size:14px;color:#5c554e;line-height:1.7;">${bodyText}</p>
+            ${timeCard}
+            ${actionBlock}
+            ${noteText ? `<p style="margin:0;font-size:13px;color:#7c7267;line-height:1.6;">${noteText}</p>` : ''}
+          </td>
+        </tr>
+
+        <tr><td style="height:1px;background:#e8e2d9;"></td></tr>
+
+        <tr>
+          <td style="padding:18px 36px;background:#fcfaf7;text-align:center;">
+            <p style="margin:0;font-size:11.5px;color:#8c847a;line-height:1.6;">
+              <a href="tel:8093644586" style="color:#8c847a;text-decoration:none;">8093644586</a> &middot; <a href="tel:7982828659" style="color:#8c847a;text-decoration:none;">7982828659</a>
+              <span style="color:#d6cfc7;">&nbsp;&nbsp;|&nbsp;&nbsp;</span>
+              <a href="mailto:tapaswin@auum.in" style="color:#8c847a;text-decoration:none;">tapaswin@auum.in</a> &middot; <a href="mailto:sidharth@auum.in" style="color:#8c847a;text-decoration:none;">sidharth@auum.in</a>
+              <span style="color:#d6cfc7;">&nbsp;&nbsp;|&nbsp;&nbsp;</span>
+              Gurgaon, IN
+            </p>
           </td>
         </tr>
 
       </table>
+
+      <table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;">
+        <tr>
+          <td style="padding:20px 16px 0;text-align:center;">
+            <p style="margin:0 0 4px;font-size:12px;color:#7c7267;">Powered by Auum Platforms &middot; &copy; ${new Date().getFullYear()}</p>
+            <p style="margin:0 0 8px;font-size:11.5px;color:#9a9186;">You received this email because a meeting was scheduled for you in AUUM Sales CRM.</p>
+            <p style="margin:0;font-size:12px;color:#9a9186;">
+              <a href="https://www.auum.in" style="color:#8B6B3F;text-decoration:underline;">auum.in</a>
+              &nbsp;&middot;&nbsp;
+              <a href="${CONTACT_URL}" style="color:#8B6B3F;text-decoration:underline;">Contact Us</a>
+            </p>
+          </td>
+        </tr>
+      </table>
+
     </td></tr>
   </table>
 </body>
 </html>`;
 }
 
+function formatDateTime(date) {
+    return date.toLocaleString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true
+    });
+}
+
 /** `calendarFile: false` when the advisor's own Google Calendar already sent the client a real invite. */
-async function sendInvite(clientEmail, clientName, clientPhone, startTime, roomLink, meetingUid, salesperson, { calendarFile = true } = {}) {
+async function sendInvite(clientEmail, clientName, clientPhone, startTime, roomLink, meetingUid, salesperson, { calendarFile = true, projectName = null } = {}) {
     const start = new Date(startTime);
     const end = new Date(start.getTime() + 3600000);
-    const dateStr = start.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
-    const endStr = end.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+    const dateStr = formatDateTime(start);
+    const endStr = formatDateTime(end);
     const uid = meetingUid || ('meet-' + Date.now());
 
     const html = buildEmailHtml({
         headerColor: '#8B6B3F',
+        headerBackground: 'linear-gradient(135deg, #6e522d 0%, #8B6B3F 50%, #b08b57 100%)',
+        badgeBg: '#f5efe6',
+        badgeColor: '#8B6B3F',
         headerLabel: 'Meeting Invitation',
         clientName,
+        projectName,
+        advisorName: salesperson && salesperson.name,
         dateStr,
         endStr,
         roomLink,
@@ -239,7 +316,7 @@ async function sendInvite(clientEmail, clientName, clientPhone, startTime, roomL
         clientEmail, clientName, salesperson
     );
 
-    await sendEmail(clientEmail, 'You have been invited to a meeting — Mandake Group', html, calendarFile ? [attachment] : [], salesperson && salesperson.email);
+    await sendEmail(clientEmail, 'You have been invited to a meeting — AUUM', html, calendarFile ? [attachment] : [], salesperson && salesperson.email);
 
     sendWhatsAppTemplate(clientPhone, 'mandake-group_invite_v2', [
         safeName(clientName),
@@ -252,17 +329,22 @@ async function sendInvite(clientEmail, clientName, clientPhone, startTime, roomL
  * `calendarFile: false` when the advisor's Google invite was moved. `replacesInvite: true` when it could not be
  * (the client's old Google entry is stale), so the email tells them to use the attached file instead.
  */
-async function sendReschedule(clientEmail, clientName, clientPhone, newStartTime, roomLink, meetingUid, salesperson, { calendarFile = true, replacesInvite = false } = {}) {
+async function sendReschedule(clientEmail, clientName, clientPhone, newStartTime, roomLink, meetingUid, salesperson, { calendarFile = true, replacesInvite = false, projectName = null } = {}) {
     const start = new Date(newStartTime);
     const end = new Date(start.getTime() + 3600000);
-    const dateStr = start.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
-    const endStr = end.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+    const dateStr = formatDateTime(start);
+    const endStr = formatDateTime(end);
     const uid = meetingUid || ('meet-' + Date.now());
 
     const html = buildEmailHtml({
         headerColor: '#3a6186',
+        headerBackground: 'linear-gradient(135deg, #284663 0%, #3a6186 55%, #5582ab 100%)',
+        badgeBg: '#eef3f8',
+        badgeColor: '#3a6186',
         headerLabel: 'Meeting Rescheduled',
         clientName,
+        projectName,
+        advisorName: salesperson && salesperson.name,
         dateStr,
         endStr,
         roomLink,
@@ -281,7 +363,7 @@ async function sendReschedule(clientEmail, clientName, clientPhone, newStartTime
         clientEmail, clientName, salesperson
     );
 
-    await sendEmail(clientEmail, 'Your meeting has been rescheduled — Mandake Group', html, calendarFile ? [attachment] : [], salesperson && salesperson.email);
+    await sendEmail(clientEmail, 'Your meeting has been rescheduled — AUUM', html, calendarFile ? [attachment] : [], salesperson && salesperson.email);
 
     sendWhatsAppTemplate(clientPhone, 'mandake-group_reschedule_v2', [
         safeName(clientName),
@@ -290,52 +372,33 @@ async function sendReschedule(clientEmail, clientName, clientPhone, newStartTime
     ]).catch(e => console.error('[WHATSAPP] Reschedule send failed:', e.message));
 }
 
-async function sendCancellation(clientEmail, clientName, clientPhone, startTime, meetingUid, salesperson, { calendarFile = true, replacesInvite = false } = {}) {
+async function sendCancellation(clientEmail, clientName, clientPhone, startTime, meetingUid, salesperson, { calendarFile = true, replacesInvite = false, projectName = null } = {}) {
     const start = startTime ? new Date(startTime) : new Date();
     const end = new Date(start.getTime() + 3600000);
     const uid = meetingUid || ('meet-' + Date.now());
 
-    const html = `<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body style="margin:0;padding:0;background:#f0ece8;font-family:Arial,sans-serif;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f0ece8;padding:40px 0;">
-    <tr><td align="center">
-      <table width="600" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:8px;overflow:hidden;box-shadow:0 4px 16px rgba(0,0,0,0.10);">
-        <tr>
-          <td style="background:#b94040;padding:32px 40px;text-align:center;">
-            <p style="margin:0 0 4px;font-size:11px;color:rgba(255,255,255,0.7);letter-spacing:2px;text-transform:uppercase;">Mandake Group</p>
-            <p style="margin:0 0 10px;font-size:13px;color:rgba(255,255,255,0.85);letter-spacing:1px;">Mandake Lighthouse</p>
-            <h1 style="margin:0;color:#ffffff;font-size:26px;font-weight:bold;">Meeting Cancelled</h1>
-          </td>
-        </tr>
-        <tr>
-          <td style="padding:36px 40px 28px;">
-            <p style="margin:0 0 8px;font-size:16px;color:#2c2c2c;">Dear <strong>${esc(clientName)}</strong>,</p>
-            <p style="margin:0 0 24px;font-size:14px;color:#666666;line-height:1.7;">We regret to inform you that your scheduled meeting has been <strong>cancelled</strong>.</p>
-            <p style="margin:0;font-size:14px;color:#666666;line-height:1.7;">Please contact us to reschedule at your convenience. We apologise for any inconvenience caused.</p>${replacesInvite ? '\n            <p style="margin:16px 0 0;font-size:14px;color:#666666;line-height:1.7;">Please also delete this meeting from your calendar; we could not remove the invitation automatically.</p>' : ''}
-          </td>
-        </tr>
-        <tr><td style="height:1px;background:#e8ddd0;"></td></tr>
-        <tr>
-          <td style="padding:20px 40px;text-align:center;background:#faf7f3;">
-            <p style="margin:0 0 4px;font-size:12px;color:#aaaaaa;">Sent by <strong style="color:#8B6B3F;">Mandake Group</strong> — Please do not reply to this email.</p>
-            <p style="margin:0;font-size:11px;color:#cccccc;">© ${new Date().getFullYear()} Mandake Group. All rights reserved.</p>
-          </td>
-        </tr>
-      </table>
-    </td></tr>
-  </table>
-</body>
-</html>`;
+    const html = buildEmailHtml({
+        headerColor: '#b94040',
+        headerBackground: 'linear-gradient(135deg, #942e2e 0%, #b94040 55%, #d15b5b 100%)',
+        badgeBg: '#fdf0f0',
+        badgeColor: '#b94040',
+        headerLabel: 'Meeting Cancelled',
+        clientName,
+        projectName,
+        advisorName: salesperson && salesperson.name,
+        bodyText: 'We regret to inform you that your scheduled meeting has been <strong>cancelled</strong>.',
+        showAction: false,
+        noteText: 'Please contact us to reschedule at your convenience. We apologise for any inconvenience caused.'
+            + (replacesInvite ? '<br><br>Please also delete this meeting from your calendar; we could not remove the invitation automatically.' : '')
+    });
 
     const attachment = icsAttachment('CANCEL', 2, uid, start, end, EVENT_TITLE, 'This meeting has been cancelled.', clientEmail, clientName, salesperson);
 
-    await sendEmail(clientEmail, 'Your meeting has been cancelled — Mandake Group', html, calendarFile ? [attachment] : [], salesperson && salesperson.email);
+    await sendEmail(clientEmail, 'Your meeting has been cancelled — AUUM', html, calendarFile ? [attachment] : [], salesperson && salesperson.email);
 
     sendWhatsAppTemplate(clientPhone, 'mandake-group_cancel_v2', [
         safeName(clientName)
     ]).catch(e => console.error('[WHATSAPP] Cancel send failed:', e.message));
 }
 
-module.exports = { sendInvite, sendReschedule, sendCancellation };
+module.exports = { sendInvite, sendReschedule, sendCancellation, buildEmailHtml, formatDateTime };

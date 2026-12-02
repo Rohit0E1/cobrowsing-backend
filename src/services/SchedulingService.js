@@ -38,6 +38,17 @@ async function getSalesperson(userId) {
     }
 }
 
+async function getProjectName(tenantId, projectId) {
+    if (!projectId) return null;
+    try {
+        const project = await ProjectService.getById(tenantId, projectId);
+        return project ? project.name : null;
+    } catch (e) {
+        console.error('[SCHEDULE] Project lookup failed:', e.message);
+        return null;
+    }
+}
+
 function buildIcalUid(uuid) {
     return 'mandake-' + uuid + '@mandake-lighthouse';
 }
@@ -158,7 +169,8 @@ const SchedulingService = {
 
         logBooking(meeting, 'presentation_scheduled', 'Presentation scheduled', createdBy);
 
-        NotificationService.sendInvite(meeting.client_email, meeting.client_name, meeting.client_phone, start, roomLink, icalUid, salesperson, { calendarFile: !advisorCalendarId }).catch(e =>
+        const projectName = await getProjectName(tenantId, meeting.project_id);
+        NotificationService.sendInvite(meeting.client_email, meeting.client_name, meeting.client_phone, start, roomLink, icalUid, salesperson, { calendarFile: !advisorCalendarId, projectName }).catch(e =>
             console.error('[SCHEDULE] Notification failed:', e.message)
         );
 
@@ -230,9 +242,10 @@ const SchedulingService = {
         }
         const icalUid = existingUuid ? buildIcalUid(existingUuid) : null;
         const staleInvite = Boolean(existing.advisor_calendar_id) && !advisorMoved;
+        const projectName = await getProjectName(user.tenantId, updated.project_id);
         NotificationService.sendReschedule(
             updated.client_email, updated.client_name, updated.client_phone, start, roomLink, icalUid, salesperson,
-            { calendarFile: !advisorMoved, replacesInvite: staleInvite }
+            { calendarFile: !advisorMoved, replacesInvite: staleInvite, projectName }
         ).catch(e => console.error('[RESCHEDULE] Notification failed:', e.message));
         if (staleInvite) updated.calendar_warning = STALE_INVITE_WARNING;
         logBooking(updated, 'presentation_rescheduled', 'Presentation rescheduled', user.id);
@@ -285,9 +298,10 @@ const SchedulingService = {
         const salesperson = await getSalesperson(existing.created_by || user.id);
         const icalUid = existing.meeting_uuid ? buildIcalUid(existing.meeting_uuid) : null;
         const staleInvite = Boolean(existing.advisor_calendar_id) && !advisorCancelled;
+        const projectName = await getProjectName(user.tenantId, updated.project_id);
         NotificationService.sendCancellation(
             updated.client_email, updated.client_name, updated.client_phone, existing.start_time, icalUid, salesperson,
-            { calendarFile: !advisorCancelled, replacesInvite: staleInvite }
+            { calendarFile: !advisorCancelled, replacesInvite: staleInvite, projectName }
         ).catch(e => console.error('[CANCEL] Notification failed:', e.message));
         if (staleInvite) updated.calendar_warning = STALE_INVITE_WARNING;
 
@@ -308,8 +322,9 @@ const SchedulingService = {
         const roomLink = (process.env.APP_URL || 'http://localhost:3000') + '/participant/' + existing.meeting_uuid;
         const icalUid = buildIcalUid(existing.meeting_uuid);
         const salesperson = await getSalesperson(existing.created_by || user.id);
+        const projectName = await getProjectName(user.tenantId, existing.project_id);
         const send = mode === 'reschedule' ? NotificationService.sendReschedule : NotificationService.sendInvite;
-        await send(existing.client_email, existing.client_name, existing.client_phone, existing.start_time, roomLink, icalUid, salesperson);
+        await send(existing.client_email, existing.client_name, existing.client_phone, existing.start_time, roomLink, icalUid, salesperson, { projectName });
 
         return existing;
     },
